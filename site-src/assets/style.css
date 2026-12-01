@@ -374,3 +374,5 @@ mark { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 .1e
 .irab-notes { margin-top: .8rem; border-top: 1px dashed var(--line); padding-top: .5rem; font-size: .88rem; }
 .irab-notes summary { cursor: pointer; color: var(--green); font-weight: 600; }
 .irab-notes p { margin: .35rem 0; }
+.source-link { color: var(--green); text-decoration: underline dotted; text-underline-offset: 3px; }
+.source-link:hover { text-decoration-style: solid; }

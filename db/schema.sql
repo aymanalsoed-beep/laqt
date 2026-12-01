@@ -88,6 +88,7 @@ CREATE TABLE entries (
   body          TEXT NOT NULL,
   source_id     INTEGER REFERENCES sources(id),
   source_ref    TEXT,                     -- الجزء والصفحة كما ورد
+  source_url    TEXT,                     -- رابط النص في مكتبة رقمية (تراث، الشاملة...)
   status        TEXT NOT NULL DEFAULT 'draft'
                 CHECK (status IN ('draft','needs_review','ready','published')),
   origin        TEXT,                     -- من أين جاء النص: user / image / chatgpt
@@ -96,6 +97,7 @@ CREATE TABLE entries (
   edits         TEXT NOT NULL DEFAULT '[]', -- JSON: تعديلات أُجريت على النص
   flags         TEXT NOT NULL DEFAULT '[]', -- JSON: ملاحظات تحتاج مراجعة
   sort_order    INTEGER NOT NULL DEFAULT 0,
+  edit_key      TEXT UNIQUE,              -- مفتاح المادة المستوردة لتعديلها من اللوحة (data/edits/<المفتاح>.json)
   created_at    TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
