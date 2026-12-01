@@ -106,6 +106,9 @@ class Site:
         # مواضع العرض: تحت آية، أو مقدمة السورة، أو آخرها
         self.under = defaultdict(lambda: defaultdict(list))   # ayah_id -> kind -> [(entry, link)]
         self.lazy_kinds = set(CONFIG.get("lazy_kinds", []))
+        sg = CONFIG.get("suggestions") or {}
+        self.suggest_attrs = (f' data-suggest-url="{esc(sg["supabase_url"].rstrip("/"))}" data-suggest-key="{esc(sg["anon_key"])}"'
+                              if sg.get("supabase_url") and sg.get("anon_key") else "")
         self.lazy = defaultdict(lambda: defaultdict(list))    # ما يُحمَّل من assets/<kind>/<سورة>.json
         self.intro = defaultdict(list)                         # surah_id -> [(entry, link)]
         self.end = defaultdict(list)
@@ -213,7 +216,7 @@ class Site:
 <link rel="preload" href="{prefix}assets/fonts/hafs.18.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{prefix}assets/style.css">
 </head>
-<body class="{body_class}" data-prefix="{prefix}">
+<body class="{body_class}" data-prefix="{prefix}"{self.suggest_attrs}>
 <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
 <header class="site-header">
   <div class="wrap header-row">

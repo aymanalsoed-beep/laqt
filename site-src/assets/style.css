@@ -376,3 +376,23 @@ mark { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 .1e
 .irab-notes p { margin: .35rem 0; }
 .source-link { color: var(--green); text-decoration: underline dotted; text-underline-offset: 3px; }
 .source-link:hover { text-decoration-style: solid; }
+
+/* اقتراح فائدة من الزوار */
+.suggest-btn { display: block; margin: .9rem auto 0; background: none; border: 1px dashed var(--line); color: var(--green); border-radius: 999px; padding: .25rem 1.1rem; font: inherit; font-size: .95rem; cursor: pointer; }
+.suggest-btn:hover { border-color: var(--green); }
+.suggest-dlg { max-height: calc(100dvh - 24px); overflow-y: auto; border: 0; padding: 0; border-radius: var(--radius); width: min(560px, calc(100vw - 32px)); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.suggest-dlg::backdrop { background: rgba(23, 70, 58, .45); }
+.sg { padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: .55rem; }
+.sg-head { display: flex; justify-content: space-between; align-items: center; }
+.sg-head h2 { margin: 0; font-family: var(--f-head); color: var(--green); font-size: 1.4rem; }
+.sg-x { background: none; border: 0; font-size: 1.6rem; line-height: 1; color: var(--ink-3); cursor: pointer; }
+.sg-ref { margin: 0; font-weight: 600; color: var(--ink-2); }
+.sg-note { margin: 0; font-size: .92rem; color: var(--ink-3); }
+.sg label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; color: var(--ink-2); }
+.sg label small { font-weight: 400; color: var(--ink-3); }
+.sg textarea, .sg input { font: inherit; font-weight: 400; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: .4rem .6rem; }
+.sg textarea { line-height: 1.8; resize: vertical; }
+.sg textarea:focus, .sg input:focus { outline: none; border-color: var(--green); }
+.sg .sg-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.sg-err { margin: 0; color: #A0412D; min-height: 1em; font-size: .92rem; }
+.sg-foot { display: flex; justify-content: flex-start; }

@@ -132,6 +132,8 @@ def main():
         "index_url": "search-index.json" if args.demo else "../assets/search-index.json",
         "site_url": "" if args.demo else "../",
         "demo": args.demo,
+        "suggest_url": (CONFIG.get("suggestions") or {}).get("supabase_url", "").rstrip("/"),
+        "suggest_key": (CONFIG.get("suggestions") or {}).get("anon_key", ""),
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     (out / "config.js").write_text(

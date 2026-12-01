@@ -57,6 +57,7 @@
       <button role="tab" class="tab" data-view="ayah" aria-selected="true">حسب الآية</button>
       <button role="tab" class="tab" data-view="list" aria-selected="false">كل المواد <span class="count" id="count-all"></span></button>
       <button role="tab" class="tab" data-view="drafts" aria-selected="false">المسودات <span class="count" id="count-drafts"></span></button>
+      <button role="tab" class="tab" data-view="sugg" aria-selected="false" hidden id="tab-sugg">فوائد الزوار <span class="count new" id="count-sugg"></span></button>
     </nav>
 
     <div class="view" id="view-ayah">
@@ -83,6 +84,15 @@
       <div id="kinds"></div>
     </div>
 
+    <div class="view" id="view-sugg" hidden>
+      <div class="card filters">
+        <label class="field"><span>العرض</span><select id="sg-status">
+          <option value="new">تنتظر المراجعة</option><option value="accepted">المقبولة</option><option value="rejected">المردودة</option>
+        </select></label>
+        <p class="kind-note grow">ما يقترحه الزوار من زر «عندك فائدة في هذه الآية؟» في الموقع. «قبول» يفتحها في المحرر لتراجعها ثم تنشرها، و«رد» يخفيها.</p>
+      </div>
+      <ul class="entry-list" id="sugg-list"></ul>
+    </div>
     <div class="view" id="view-list" hidden>
       <div class="card filters">
         <label class="field"><span>النوع</span><select id="f-kind"><option value="">الكل</option></select></label>

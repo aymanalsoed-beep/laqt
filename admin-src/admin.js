@@ -251,6 +251,7 @@
     $("#logout").hidden = !!cfg.demo;
     route();
     checkDeploy(false);
+    loadSugg();
   }
 
   /* ================================================================ التبويبات */
@@ -262,7 +263,8 @@
     view = v;
     $$(".tab").forEach(function (t) { t.setAttribute("aria-selected", String(t.getAttribute("data-view") === v)); });
     $("#view-ayah").hidden = v !== "ayah";
-    $("#view-list").hidden = v === "ayah";
+    $("#view-list").hidden = v === "ayah" || v === "sugg";
+    $("#view-sugg").hidden = v !== "sugg";
     $("#f-status").closest(".field").hidden = v === "drafts";
     render();
   }
@@ -274,7 +276,7 @@
   }
   function render() {
     counts();
-    if (view === "ayah") renderAyah(); else renderList();
+    if (view === "ayah") renderAyah(); else if (view === "sugg") renderSugg(); else renderList();
   }
 
   /* ================================================================ حسب الآية */
@@ -839,7 +841,9 @@
         throw err;
       });
     };
+    var sgId = ed.suggestion;
     attempt(ed.isNew && !e.id ? nextId() : e.id, 0).then(function () {
+      if (sgId) decideSugg(sgId, "accepted", e.id);
       e._pending = true;
       entries.set(e.id, e);
       setPending(e.id, e);
@@ -872,6 +876,83 @@
         toast(cfg.demo ? "حُذفت من النسخة التجريبية." : "حُذفت. تختفي من الموقع خلال دقيقتين تقريبًا.", 4500);
         if (!cfg.demo) checkDeploy(true);
       }, function (err) { busy(false); $("#ed-err").textContent = ghError(err); });
+  });
+
+  /* ================================================================ فوائد الزوار
+     يقترحها الزوار من الموقع فتُحفظ في Supabase، وتُقرأ هنا عبر الدالة laqt-admin
+     التي تتحقق من مفتاح GitHub نفسه (صلاحية الكتابة في المستودع). */
+  var SG = cfg.suggest_url && cfg.suggest_key && !cfg.demo;
+  var sugg = { status: "new", items: null, err: "" };
+  function sgApi(body) {
+    return fetch(cfg.suggest_url + "/functions/v1/laqt-admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: cfg.suggest_key, Authorization: "Bearer " + cfg.suggest_key, "x-github-token": token },
+      body: JSON.stringify(body),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var err = new Error(d.error || r.status); err.status = r.status; throw err; }
+        return d;
+      });
+    });
+  }
+  function loadSugg() {
+    if (!SG) return;
+    $("#tab-sugg").hidden = false;
+    sugg.items = null; sugg.err = "";
+    if (view === "sugg") renderSugg();
+    sgApi({ action: "list", status: sugg.status }).then(function (d) {
+      sugg.items = d.items || [];
+      if (sugg.status === "new") $("#count-sugg").textContent = sugg.items.length ? ar(sugg.items.length) : "";
+      if (view === "sugg") renderSugg();
+    }, function (err) {
+      sugg.items = []; sugg.err = err.status === 403 ? "مفتاحك لا يملك صلاحية الكتابة في المستودع، فلا تظهر لك الاقتراحات." : "تعذّر تحميل الاقتراحات. حدّث الصفحة بعد قليل.";
+      if (view === "sugg") renderSugg();
+    });
+  }
+  function renderSugg() {
+    var box = $("#sugg-list");
+    if (sugg.err) { box.innerHTML = '<li class="kind-empty">' + esc(sugg.err) + "</li>"; return; }
+    if (!sugg.items) { box.innerHTML = '<li class="kind-empty">جارٍ التحميل…</li>'; return; }
+    if (!sugg.items.length) {
+      box.innerHTML = '<li class="kind-empty">' + (sugg.status === "new" ? "لا اقتراحات تنتظر المراجعة." : "لا شيء هنا.") + "</li>"; return;
+    }
+    box.innerHTML = sugg.items.map(function (x) {
+      var s = surahs[x.surah - 1], where = s ? s.plain + " " + ar(x.ayah) : "";
+      var who = [x.name ? "من: " + x.name : "بلا اسم", x.contact ? "للتواصل: " + x.contact : "",
+        new Date(x.created_at).toLocaleDateString("ar", { year: "numeric", month: "long", day: "numeric" })].filter(Boolean).join(" · ");
+      var acts = x.status === "new"
+        ? '<button class="btn small primary" type="button" data-sg-accept="' + x.id + '">قبول ومراجعة</button>' +
+          '<button class="btn small danger ghost" type="button" data-sg-reject="' + x.id + '">رد</button>'
+        : (x.entry_id ? '<button class="btn small" type="button" data-edit="' + x.entry_id + '">فتح المادة رقم ' + ar(x.entry_id) + "</button>" : "") +
+          '<button class="btn small ghost" type="button" data-sg-reset="' + x.id + '">إرجاعها للمراجعة</button>';
+      return '<li><div class="entry sugg">' +
+        '<div class="entry-meta"><a href="#' + x.surah + ":" + x.ayah + '">' + esc(where) + '</a><span class="spacer"></span><span class="sugg-who">' + esc(who) + "</span></div>" +
+        '<p class="entry-snip">' + esc(x.body) + "</p>" +
+        (x.source ? '<p class="sugg-who">المصدر: ' + esc(x.source) + "</p>" : "") +
+        '<div class="entry-meta"><span class="spacer"></span>' + acts + "</div></div></li>";
+    }).join("");
+  }
+  $("#sg-status").addEventListener("change", function () { sugg.status = this.value; loadSugg(); });
+  function decideSugg(id, status, entryId) {
+    return sgApi({ action: "decide", id: id, status: status, entry_id: entryId || null }).then(function () {
+      if (sugg.items) sugg.items = sugg.items.filter(function (x) { return x.id !== id; });
+      if (sugg.status === "new") $("#count-sugg").textContent = sugg.items && sugg.items.length ? ar(sugg.items.length) : "";
+      if (view === "sugg") renderSugg();
+    }, function () { toast("تعذّر تحديث حالة الاقتراح في قائمة فوائد الزوار.", 4500); });
+  }
+  $("#sugg-list").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-sg-accept],[data-sg-reject],[data-sg-reset]"); if (!b) return;
+    var id = +(b.getAttribute("data-sg-accept") || b.getAttribute("data-sg-reject") || b.getAttribute("data-sg-reset"));
+    var x = (sugg.items || []).filter(function (i) { return i.id === id; })[0]; if (!x) return;
+    if (b.hasAttribute("data-sg-reject")) { b.disabled = true; decideSugg(id, "rejected").then(function () { toast("رُدّ الاقتراح."); }); return; }
+    if (b.hasAttribute("data-sg-reset")) { b.disabled = true; decideSugg(id, "new").then(function () { toast("أُرجع إلى المراجعة."); }); return; }
+    cur.s = x.surah; cur.n = x.ayah;
+    openEditor(null, { kind: "faida", s: x.surah, n: x.ayah });
+    $("#ed-body").value = x.body;
+    $("#ed-source").value = x.source || "";
+    ed.suggestion = id;
+    $("#ed-title").textContent = "قبول فائدة مقترحة على " + surahs[x.surah - 1].plain + " " + ar(x.ayah) + (x.name ? " (من " + x.name + ")" : "");
+    preview();
   });
 
   /* ================================================================ حالة النشر */

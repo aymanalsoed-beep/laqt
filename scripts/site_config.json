@@ -25,5 +25,10 @@
       "text": "نقلًا عن «جمهرة العلوم»، قسم الوقف والابتداء",
       "url": "https://jamharah.net/forumdisplay.php?f=430"
     }
+  },
+  "suggestions": {
+    "supabase_url": "",
+    "anon_key": "",
+    "_note": "فوائد الزوار: عنوان مشروع Supabase ومفتاحه العام (anon)، وهما عامّان. فارغان = زر الاقتراح مخفي."
   }
 }

@@ -4,6 +4,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var prefix = document.body.getAttribute("data-prefix") || "";
+  var SG_URL = document.body.getAttribute("data-suggest-url"), SG_KEY = document.body.getAttribute("data-suggest-key");
 
   function store(k, v) {
     try { if (v === undefined) return localStorage.getItem("laqt:" + k); localStorage.setItem("laqt:" + k, v); } catch (e) { return null; }
@@ -141,7 +142,9 @@
         ayah.appendChild(panel);
       }
       panel.hidden = false;
+      if (kind === "faida") addSuggestBtn(panel);
     });
+    $$('.panel[data-kind="faida"]', page).forEach(addSuggestBtn);
 
     // نسخ رابط الآية
     page.addEventListener("click", function (ev) {
@@ -352,4 +355,66 @@
     var initial = new URL(location.href).searchParams.get("q");
     if (initial) { qEl.value = initial; run(); }
   }
+
+  /* ---------------------------------------------------------------- اقتراح فائدة (للزوار)
+     تُحفظ في Supabase حتى يراجعها صاحب الموقع من لوحة الإدخال فيقبلها أو يردها. */
+  function addSuggestBtn(panel) {
+    if (!SG_URL || !SG_KEY || $(".suggest-btn", panel)) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "suggest-btn"; b.textContent = "+ عندك فائدة في هذه الآية؟";
+    panel.appendChild(b);
+  }
+  var sgDlg = null, sgAyah = null;
+  function sgDialog() {
+    if (sgDlg) return sgDlg;
+    sgDlg = document.createElement("dialog");
+    sgDlg.className = "suggest-dlg";
+    sgDlg.innerHTML =
+      '<form method="dialog" class="sg">' +
+      '<div class="sg-head"><h2>اقتراح فائدة</h2><button type="button" class="sg-x" aria-label="إغلاق">×</button></div>' +
+      '<p class="sg-ref"></p>' +
+      '<p class="sg-note">تصل فائدتك إلى صاحب الموقع، فإن قبلها نُشرت في «لُقَط» تحت هذه الآية.</p>' +
+      '<label><span>الفائدة</span><textarea name="body" rows="5" required minlength="15" maxlength="4000"></textarea></label>' +
+      '<label><span>المصدر <small>(اختياري: الكتاب والجزء والصفحة)</small></span><input name="source" maxlength="300"></label>' +
+      '<label><span>اسمك <small>(اختياري)</small></span><input name="name" maxlength="100" autocomplete="name"></label>' +
+      '<label><span>بريدك أو وسيلة تواصل <small>(اختياري، لا يُنشر)</small></span><input name="contact" maxlength="200" autocomplete="email"></label>' +
+      '<label class="sg-hp" aria-hidden="true">موقعك<input name="website" tabindex="-1" autocomplete="off"></label>' +
+      '<p class="sg-err" role="alert"></p>' +
+      '<div class="sg-foot"><button class="btn" type="submit">إرسال</button></div>' +
+      "</form>";
+    document.body.appendChild(sgDlg);
+    $(".sg-x", sgDlg).addEventListener("click", function () { sgDlg.close(); });
+    $("form", sgDlg).addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var f = ev.target, err = $(".sg-err", sgDlg), btn = $(".sg-foot .btn", sgDlg);
+      var v = function (n) { return f.elements[n].value.trim(); };
+      if (v("website")) { sgDlg.close(); return; } // فخّ للبرامج الآلية
+      if (v("body").length < 15) { err.textContent = "اكتب الفائدة كاملة (١٥ حرفًا على الأقل)."; return; }
+      err.textContent = ""; btn.disabled = true; btn.textContent = "جارٍ الإرسال…";
+      fetch(SG_URL + "/rest/v1/laqt_suggestions", {
+        method: "POST",
+        headers: { apikey: SG_KEY, Authorization: "Bearer " + SG_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ surah: sgAyah.s, ayah: sgAyah.n, body: v("body"), source: v("source") || null,
+          name: v("name") || null, contact: v("contact") || null }),
+      }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        f.reset(); sgDlg.close();
+        toast("وصلت فائدتك، جزاك الله خيرًا. تُنشر بعد مراجعتها.");
+      }).catch(function () {
+        err.textContent = "تعذّر الإرسال الآن. أعد المحاولة بعد قليل.";
+      }).then(function () { btn.disabled = false; btn.textContent = "إرسال"; });
+    });
+    return sgDlg;
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest(".suggest-btn"); if (!b) return;
+    var a = b.closest(".ayah"), g = +a.getAttribute("data-g"), n = +a.getAttribute("data-n");
+    var pg = b.closest(".surah-page"), sid = pg ? +pg.getAttribute("data-surah") : 0;
+    sgAyah = { s: sid, n: n, g: g };
+    var d = sgDialog();
+    var h = document.querySelector("h1");
+    $(".sg-ref", d).textContent = (h ? h.textContent.trim() + "، " : "") + "الآية " +
+      String(n).replace(/[0-9]/g, function (x) { return "٠١٢٣٤٥٦٧٨٩"[x]; });
+    if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", "");
+  });
 })();
