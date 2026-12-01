@@ -12,8 +12,30 @@
   "hidden_kinds": [],
   "default_open_kind": "faida",
   "audio": {
-    "name": "محمود خليل الحصري (مرتّل)",
-    "url_pattern": "https://everyayah.com/data/Husary_128kbps/{sss}{aaa}.mp3"
+    "default": "husary",
+    "reciters": [
+      {
+        "id": "husary",
+        "name": "محمود خليل الحصري (مرتّل)",
+        "mode": "ayah",
+        "url_pattern": "https://everyayah.com/data/Husary_128kbps/{sss}{aaa}.mp3",
+        "source": {
+          "name": "EveryAyah",
+          "url": "https://everyayah.com/"
+        }
+      },
+      {
+        "id": "turki",
+        "name": "عبد العزيز التركي (مرتّل)",
+        "mode": "surah",
+        "url_pattern": "https://cdn.mp3quran.net/audio/abdulaziz-turki/r1/{sss}.mp3",
+        "timing_read": 282,
+        "source": {
+          "name": "mp3quran",
+          "url": "https://mp3quran.net/"
+        }
+      }
+    ]
   },
   "lazy_kinds": [
     "maana",
