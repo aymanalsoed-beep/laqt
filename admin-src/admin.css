@@ -193,3 +193,11 @@ dialog::backdrop { background: rgba(23, 70, 58, .45); }
   .ayah-text { font-size: 1.6rem; }
   .brand-sub { display: none; }
 }
+
+/* المواد المستوردة (المعنى الإجمالي والوقف والإعراب) */
+.entry.imp .entry-src { font-weight: 600; color: var(--ink-2); }
+.badge.edited { background: var(--paper-2); color: var(--ink-2); font-weight: 400; }
+.ie-src { margin: 0 0 .6rem; color: var(--ink-2); font-weight: 600; }
+.ie-heading { margin: 0 0 .6rem; font-size: .95rem; color: var(--ink-3); }
+#ie-text, #ie-notes { font-size: 1.05rem; line-height: 1.8; }
+.kind-loading { color: var(--ink-3); font-size: .95rem; }

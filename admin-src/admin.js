@@ -45,8 +45,7 @@
   var isPublic = function (e) { return PUBLIC.indexOf(e.status) >= 0; };
   var HIDDEN = cfg.hidden_kinds || [];
   var KIND_NOTES = {
-    maana: "التفسير الميسر والمختصر يظهران تحت كل آية تلقائيًا، وما تضيفه هنا يظهر معهما.",
-    irab: "الإعراب مخفي عن الزوار الآن حتى يُفصل في حقوق المصدر؛ ما تنشره يُحفظ ويظهر متى أُظهرت الخانة.",
+    maana: "التفسير الميسر والمختصر يظهران تحت كل آية من مصدريهما، ولك أن تعدّل نصهما أو تخفيه، وما تضيفه هنا يظهر معهما.",
   };
   var PLACES = [["", "تحت الآية"], ["intro", "مقدمة السورة"], ["surah-end", "آخر السورة"], ["after-range", "بعد المقطع"]];
 
@@ -360,11 +359,185 @@
       html += '<section class="kind"><div class="kind-head"><h3>' + esc(k.name) + "</h3>" +
         '<button class="btn small" type="button" data-add="' + k.id + '">+ إضافة</button></div>' +
         (KIND_NOTES[k.id] ? '<p class="kind-note">' + esc(KIND_NOTES[k.id]) + "</p>" : "") +
+        importedHtml(k.id) +
         (list.length ? list.map(function (x) { return entryCard(x.e, { role: x.role }); }).join("")
-          : '<p class="kind-empty">لا شيء بعد.</p>') + "</section>";
+          : (impAt(k.id).length || (IMP_KINDS.indexOf(k.id) >= 0 && !imported[cur.s]) ? "" : '<p class="kind-empty">لا شيء بعد.</p>')) + "</section>";
     });
     $("#kinds").innerHTML = html;
+    if (!imported[cur.s]) loadImported(cur.s);
   }
+
+  /* ================================================================ المواد المستوردة
+     المعنى الإجمالي (الميسر والمختصر) والوقف والابتداء والإعراب تُبنى من مصادرها في data/sources،
+     وتعديلها من اللوحة يُحفظ ملفًّا في data/edits/<المفتاح>.json فيقدَّم على نص المصدر عند البناء. */
+  var IMP_KINDS = ["maana", "waqf", "irab"];
+  var imported = {};   // رقم السورة -> [مواد] بعد التحميل
+  var impLoading = {};
+  function sss(n) { return String(n).padStart(3, "0"); }
+  function ipending() { try { return JSON.parse(store("ipending:" + cfg.repo) || "{}"); } catch (e) { return {}; } }
+  function setIpending(key, o) {
+    var p = ipending(); o.at = new Date().toISOString(); p[key] = o;
+    store("ipending:" + cfg.repo, JSON.stringify(p));
+  }
+  function loadImported(s) {
+    if (impLoading[s]) return;
+    impLoading[s] = true;
+    fetch("imported/" + sss(s) + ".json?v=" + encodeURIComponent(builtAt)).then(function (r) {
+      if (r.status === 404) return [];
+      if (!r.ok) throw new Error("imported");
+      return r.json();
+    }).then(function (items) {
+      var p = ipending(), keep = {};
+      Object.keys(p).forEach(function (k) {
+        if (!cfg.demo && builtAt && p[k].at < builtAt) return; // وصل إلى النسخة المنشورة
+        keep[k] = p[k];
+      });
+      store("ipending:" + cfg.repo, JSON.stringify(keep));
+      items.forEach(function (it) {
+        var q = keep[it.k]; if (!q) return;
+        ["t", "n", "hid", "ed", "restored"].forEach(function (f) { if (f in q) it[f] = q[f]; else if (f === "hid" || f === "restored") delete it[f]; });
+        it._pending = true;
+      });
+      imported[s] = items;
+      if (view === "ayah" && cur.s === s) renderAyah();
+    }, function () {
+      impLoading[s] = false;
+      toast("تعذّر تحميل التفسير والوقف والإعراب لهذه السورة. حدّث الصفحة بعد قليل.");
+    });
+  }
+  function impAt(kind) {
+    var items = imported[cur.s] || [];
+    return items.filter(function (it) {
+      if (it.kind !== kind) return false;
+      if (it.p === "intro") return cur.n === 1; // مسائل الوقف العامة في السورة: تحت أول آية
+      return cur.n >= it.a && cur.n <= it.b;
+    });
+  }
+  function impFind(key) {
+    var items = imported[cur.s] || [];
+    for (var i = 0; i < items.length; i++) if (items[i].k === key) return items[i];
+    return null;
+  }
+  function plainMarkup(t) { return String(t).replace(/\[\[|\]\]/g, "").replace(/\^[٠-٩0-9]+/g, "").replace(/^(## |※ ?)/gm, ""); }
+  function importedHtml(kind) {
+    if (IMP_KINDS.indexOf(kind) < 0) return "";
+    if (!imported[cur.s]) return '<p class="kind-loading">جارٍ تحميل ما في المصادر…</p>';
+    return impAt(kind).map(function (it) {
+      var meta = [];
+      meta.push('<span class="entry-src">' + esc(it.src || "") + (it.ref ? "، " + esc(ar(it.ref)) : "") + "</span>");
+      meta.push(it.hid ? '<span class="badge draft">مخفية عن الزوار</span>' : '<span class="badge">منشورة</span>');
+      if (it.restored) meta.push('<span class="badge pending">يعود الأصل بعد النشر</span>');
+      else if (it._pending) meta.push('<span class="badge pending">تُنشر الآن</span>');
+      else if (it.ed) meta.push('<span class="badge edited">معدّلة</span>');
+      if (it.a !== it.b && it.p !== "intro") meta.push("<span>الآيات " + ar(it.a) + "–" + ar(it.b) + "</span>");
+      if (it.p === "intro") meta.push("<span>مسائل عامة في وقوف السورة</span>");
+      return '<div class="entry imp' + (it.hid ? " is-draft" : "") + '">' +
+        '<div class="entry-meta">' + meta.join("") + "</div>" +
+        '<p class="entry-snip">' + esc(plainMarkup(it.t).replace(/\n{2,}/g, "\n").slice(0, 400)) + "</p>" +
+        '<div class="entry-meta"><span class="spacer"></span><button class="btn small" type="button" data-iedit="' + esc(it.k) + '">تعديل</button></div>' +
+        "</div>";
+    }).join("");
+  }
+
+  var idlg = $("#ieditor"), ied = null;
+  var NOTE_RE = /^\(([٠-٩0-9]+)\) ?/;
+  function notesToText(n) { return (n || []).map(function (t, i) { return "(" + ar(i + 1) + ") " + t; }).join("\n"); }
+  function textToNotes(t) {
+    var out = [];
+    t.replace(/\r\n/g, "\n").split("\n").forEach(function (line) {
+      if (!line.trim() && !out.length) return;
+      if (NOTE_RE.test(line) || !out.length) out.push(line.replace(NOTE_RE, ""));
+      else out[out.length - 1] += "\n" + line;
+    });
+    return out.map(function (x) { return x.replace(/\s+$/, ""); }).filter(function (x) { return x; });
+  }
+  var IMP_HINTS = {
+    maana: "النص كما يظهر تحت الآية. واترك سطرًا فارغًا بين الفقرات.",
+    waqf: "ما بين ﴿ ﴾ يظهر بخط المصحف.",
+    irab: "علامات النص: [[الكلمة]] للكلمة المعرَبة، و^١ لرقم الحاشية، و«## » في أول السطر لعنوان، و«※ » في أول السطر لإعراب الجملة.",
+  };
+  function epath(key) { return "data/edits/" + key + ".json"; }
+  function openImported(key) {
+    var it = impFind(key); if (!it) return;
+    ied = { it: it, sha: null };
+    $("#ie-title").textContent = "تعديل " + (KIND[it.kind] || "") + ": " + surahs[cur.s - 1].plain + " " +
+      (it.p === "intro" ? "(مقدمة السورة)" : it.a === it.b ? ar(it.a) : ar(it.a) + "–" + ar(it.b));
+    $("#ie-src").textContent = (it.src || "") + (it.ref ? "، " + ar(it.ref) : "");
+    $("#ie-heading").hidden = !it.h; $("#ie-heading").textContent = it.h || "";
+    $("#ie-text").value = it.t;
+    $("#ie-hint").textContent = IMP_HINTS[it.kind] || "";
+    $("#ie-notes-f").hidden = it.kind !== "irab";
+    $("#ie-notes").value = notesToText(it.n);
+    $("#ie-edited").hidden = !it.ed || !!it.restored;
+    $("#ie-restore").hidden = true;
+    $("#ie-hide").textContent = it.hid ? "إظهار للزوار" : "إخفاء عن الزوار";
+    $("#ie-err").textContent = ""; ibusy(false);
+    if (typeof idlg.showModal === "function") idlg.showModal(); else idlg.setAttribute("open", "");
+    if (it.ed || it._pending) {
+      ibusy(true, "جارٍ الجلب…");
+      backend.getFile(epath(key)).then(function (f) {
+        if (!ied || ied.it !== it) return;
+        ibusy(false);
+        if (f) { ied.sha = f.sha; $("#ie-restore").hidden = false; }
+      }, function (err) { ibusy(false); $("#ie-err").textContent = ghError(err); });
+    }
+  }
+  function ibusy(on, msg) {
+    $$("#ie-form .ed-foot .btn").forEach(function (b) { b.disabled = on; });
+    $("#ie-status").textContent = msg || (ied && ied.it.hid ? "مخفية عن الزوار" : "");
+  }
+  function closeImported() {
+    if (idlg.open) { if (typeof idlg.close === "function") idlg.close(); else idlg.removeAttribute("open"); }
+    ied = null;
+  }
+  $("#ie-close").addEventListener("click", closeImported);
+  idlg.addEventListener("cancel", function () { ied = null; });
+  function saveImported(hidden) {
+    if (!ied) return;
+    var it = ied.it;
+    var text = $("#ie-text").value.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
+    if (!text) { $("#ie-err").textContent = "النص فارغ. وإن أردت ألا تظهر المادة فاضغط «إخفاء عن الزوار»."; return; }
+    var o = { key: it.k, kind: it.kind, surah: cur.s, from: it.a, to: it.b, text: text };
+    var notes = null;
+    if (it.kind === "irab") { notes = textToNotes($("#ie-notes").value); o.notes = notes; }
+    if (hidden) o.hidden = true;
+    o.updated_at = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    var where = surahs[cur.s - 1].plain + " " + (it.a === it.b ? it.a : it.a + "-" + it.b);
+    var msg = (hidden && !it.hid ? "إخفاء " : !hidden && it.hid ? "إظهار " : "تعديل ") + (KIND[it.kind] || "") +
+      " (" + (it.src || "") + ") على " + where + "\n\nمن لوحة الإدخال";
+    $("#ie-err").textContent = "";
+    ibusy(true, "جارٍ الحفظ…");
+    var put = function () { return backend.putFile(epath(it.k), o, ied.sha, msg); };
+    // إن وُجد ملف تعديل سابق لم نعرف رقمه بعد فاجلبه أولًا
+    (ied.sha ? put() : backend.getFile(epath(it.k)).then(function (f) { if (f) ied.sha = f.sha; return put(); })).then(function () {
+      it.t = text; if (notes) it.n = notes;
+      if (hidden) it.hid = 1; else delete it.hid;
+      it.ed = 1; delete it.restored; it._pending = true;
+      setIpending(it.k, { t: it.t, n: it.n, hid: it.hid, ed: 1 });
+      closeImported(); renderAyah();
+      toast(cfg.demo ? "حُفظت في النسخة التجريبية." : hidden ? "حُفظت، وتختفي من الموقع خلال دقيقتين تقريبًا." : "حُفظت. تظهر في الموقع خلال دقيقتين تقريبًا.", 4500);
+      if (!cfg.demo) checkDeploy(true);
+    }, function (err) { ibusy(false); $("#ie-err").textContent = ghError(err); });
+  }
+  $("#ie-save").addEventListener("click", function () { saveImported(!!(ied && ied.it.hid)); });
+  $("#ie-hide").addEventListener("click", function () { if (ied) saveImported(!ied.it.hid); });
+  $("#ie-restore").addEventListener("click", function () {
+    if (!ied || !ied.sha) return;
+    var it = ied.it;
+    ibusy(true, "جارٍ الاسترجاع…");
+    backend.deleteFile(epath(it.k), ied.sha, "استرجاع نص المصدر في " + (KIND[it.kind] || "") + " على " +
+      surahs[cur.s - 1].plain + " " + it.a + "\n\nمن لوحة الإدخال").then(function () {
+      it.restored = 1; delete it.ed; delete it.hid; it._pending = true;
+      setIpending(it.k, { t: it.t, n: it.n, restored: 1 });
+      closeImported(); renderAyah();
+      toast("يعود نص المصدر في الموقع خلال دقيقتين تقريبًا.", 4500);
+      if (!cfg.demo) checkDeploy(true);
+    }, function (err) { ibusy(false); $("#ie-err").textContent = ghError(err); });
+  });
+  $("#kinds").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-iedit]");
+    if (b) openImported(b.getAttribute("data-iedit"));
+  });
 
   // البحث عن آية
   var findT;

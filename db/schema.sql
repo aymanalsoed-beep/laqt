@@ -97,6 +97,7 @@ CREATE TABLE entries (
   edits         TEXT NOT NULL DEFAULT '[]', -- JSON: تعديلات أُجريت على النص
   flags         TEXT NOT NULL DEFAULT '[]', -- JSON: ملاحظات تحتاج مراجعة
   sort_order    INTEGER NOT NULL DEFAULT 0,
+  edit_key      TEXT UNIQUE,              -- مفتاح المادة المستوردة لتعديلها من اللوحة (data/edits/<المفتاح>.json)
   created_at    TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );

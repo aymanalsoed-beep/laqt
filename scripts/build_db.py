@@ -15,6 +15,7 @@ DATA = ROOT / "data"
 DB = ROOT / "db" / "laqt.db"
 SCHEMA = ROOT / "db" / "schema.sql"
 REPORT = ROOT / "data" / "entries_report.md"
+EDITS_DIR = ROOT / "data" / "edits"
 STATUSES = ("draft", "needs_review", "ready", "published")
 PLACEMENTS = (None, "intro", "surah-end", "after-range")
 
@@ -52,6 +53,35 @@ TAFSIR_SOURCES = [
 ]
 
 
+# تعديلات صاحب الموقع على المواد المستوردة (المعنى الإجمالي والوقف والإعراب) من لوحة الإدخال:
+# ملف لكل مادة معدلة في data/edits/<المفتاح>.json فيه text (وnotes للإعراب) أو hidden.
+# تبقى المصادر في data/sources كما استُوردت، فلا يضيع التعديل إن أعيد استيرادها، ويُتراجع عنه بحذف ملفه.
+EDITS = {}
+USED_EDITS = set()
+
+
+def load_edits():
+    if EDITS_DIR.exists():
+        for f in sorted(EDITS_DIR.glob("*.json")):
+            e = json.loads(f.read_text(encoding="utf-8"))
+            check(e.get("key") == f.stem, f"التعديلات: المفتاح في {f.name} لا يطابق اسم الملف")
+            EDITS[f.stem] = e
+
+
+def apply_edit(key, text, notes=None):
+    """يعيد (النص، الحواشي، الحالة) بعد تطبيق تعديل صاحب الموقع إن وُجد."""
+    e = EDITS.get(key)
+    if not e:
+        return text, notes, "published"
+    USED_EDITS.add(key)
+    if "text" in e:
+        text = e["text"]
+    if "notes" in e:
+        notes = e["notes"]
+    check(bool((text or "").strip()), f"التعديلات: نص فارغ في {key}")
+    return text, notes, "draft" if e.get("hidden") else "published"
+
+
 def import_tafsir(con, gid_of):
     """يستورد المصدرين إلى entries بنوع maana. الآيات التي يجمعها المصدر في شرح واحد
     تُحفظ مادةً واحدة مربوطة بالمقطع كله. وما يسبق «[التفسير]» في أول السورة
@@ -75,9 +105,12 @@ def import_tafsir(con, gid_of):
                 else:
                     groups.append([r["ayah"], r["ayah"], text])
             for a, b, text in groups:
+                key = f"maana-{src['dir']}-{sura:03d}-{a:03d}"
+                text, _, status = apply_edit(key, text)
                 cur = con.execute(
-                    "INSERT INTO entries (kind, body, source_id, status, origin, sort_order) VALUES (?,?,?,?,?,?)",
-                    ("maana", text, src["id"], "published", "qul", src["id"]))
+                    "INSERT INTO entries (kind, body, source_id, status, origin, sort_order, edit_key)"
+                    " VALUES (?,?,?,?,?,?,?)",
+                    ("maana", text, src["id"], status, "qul", src["id"], key))
                 con.execute("INSERT INTO entry_ayat VALUES (?,?,?,?,?)",
                             (cur.lastrowid, gid_of[(sura, a)], gid_of[(sura, b)], None, "primary"))
                 n += 1
@@ -107,7 +140,7 @@ def import_waqf(con, gid_of):
         doc = json.loads(f.read_text(encoding="utf-8"))
         sura = doc["surah"]
         last = max(a for (s, a) in gid_of if s == sura)
-        for p in doc["posts"]:
+        for pi, p in enumerate(doc["posts"], 1):
             if p["type"] == "general":
                 a, b, place = 1, last, "intro"
             else:
@@ -116,12 +149,14 @@ def import_waqf(con, gid_of):
             check((sura, a) in gid_of and (sura, b) in gid_of, f"الوقف: موضع غير موجود {sura}:{a}-{b}")
             for i, q in enumerate(p["quotes"]):
                 check(q["author"] in WAQF_SOURCES, f"الوقف {sura}:{a}: نقل بلا قائل معروف")
+                key = (f"waqf-{sura:03d}-intro{pi}-{i + 1}" if place else f"waqf-{sura:03d}-{a:03d}-{b:03d}-{i + 1}")
+                text, _, status = apply_edit(key, q["text"])
                 cur = con.execute(
-                    "INSERT INTO entries (kind, title, body, source_id, source_ref, status, origin, flags, sort_order)"
-                    " VALUES (?,?,?,?,?,?,?,?,?)",
-                    ("waqf", p["heading"] if place else None, q["text"], WAQF_SOURCES[q["author"]][0],
-                     q["ref"] or None, "published", "jamharah",
-                     json.dumps([WAQF_NOTE.format(url=doc["url"])], ensure_ascii=False), i))
+                    "INSERT INTO entries (kind, title, body, source_id, source_ref, status, origin, flags, sort_order,"
+                    " edit_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    ("waqf", p["heading"] if place else None, text, WAQF_SOURCES[q["author"]][0],
+                     q["ref"] or None, status, "jamharah",
+                     json.dumps([WAQF_NOTE.format(url=doc["url"])], ensure_ascii=False), i, key))
                 con.execute("INSERT INTO entry_ayat VALUES (?,?,?,?,?)",
                             (cur.lastrowid, gid_of[(sura, a)], gid_of[(sura, b)], place, "primary"))
                 n += 1
@@ -142,22 +177,29 @@ def import_irab(con, gid_of):
     sid, title, author, edition = IRAB_SOURCE
     con.execute("INSERT INTO sources (id, title, author, edition, notes) VALUES (?,?,?,?,?)",
                 (sid, title, author, edition, "نُسخ من صور الكتاب بأداة arabi.tools ثم روجع"))
-    n = 0
+    n, seen = 0, {}
     for f in sorted((DATA / "sources/tafseel").glob("[0-9][0-9][0-9].json")):
         doc = json.loads(f.read_text(encoding="utf-8"))
         sura = doc["surah"]
         for i, it in enumerate(doc["ayat"]):
             a, b = it["ayah"] if isinstance(it["ayah"], list) else (it["ayah"], it["ayah"])
             check((sura, a) in gid_of and (sura, b) in gid_of, f"الإعراب: موضع غير موجود {sura}:{a}-{b}")
-            body = it["text"].strip()
-            if it.get("notes"):
-                body += "\n---\n" + "\n".join(f"({str(k).translate(AR_NUM)}) {t}" for k, t in enumerate(it["notes"], 1))
+            key = f"irab-{sura:03d}-{a:03d}"
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > 1:  # آية مكررة في المصدر (آل عمران 92 في آخر المجلد 3 وأول المجلد 4)
+                key += f"-{seen[key]}"
+            text, notes, status = apply_edit(key, it["text"], it.get("notes") or [])
+            if it.get("status") and status == "published":
+                status = it["status"]
+            body = text.strip()
+            if notes:
+                body += "\n---\n" + "\n".join(f"({str(k).translate(AR_NUM)}) {t}" for k, t in enumerate(notes, 1))
             p1, p2 = it["pages"]
             ref = f'{it.get("volume", doc.get("volume"))}/{p1}' + (f"-{p2}" if p2 != p1 else "")
             cur = con.execute(
-                "INSERT INTO entries (kind, body, source_id, source_ref, status, origin, sort_order)"
-                " VALUES (?,?,?,?,?,?,?)",
-                ("irab", body, sid, ref, it.get("status", "published"), "ocr", i))
+                "INSERT INTO entries (kind, body, source_id, source_ref, status, origin, sort_order, edit_key)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                ("irab", body, sid, ref, status, "ocr", i, key))
             con.execute("INSERT INTO entry_ayat VALUES (?,?,?,?,?)",
                         (cur.lastrowid, gid_of[(sura, a)], gid_of[(sura, b)], None, "primary"))
             n += 1
@@ -347,6 +389,7 @@ def main():
     REPORT.write_text("\n".join(report), encoding="utf-8")
 
     # --- المعنى الإجمالي: التفسير الميسر والمختصر ---
+    load_edits()
     n_tafsir = import_tafsir(con, gid_of)
 
     # --- الوقف والابتداء ---
@@ -354,6 +397,8 @@ def main():
 
     # --- الإعراب ---
     n_irab = import_irab(con, gid_of)
+    for k in sorted(set(EDITS) - USED_EDITS):
+        check(False, f"التعديلات: {k}.json لا يطابق مادة مستوردة")
 
     con.commit()
 

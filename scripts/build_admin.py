@@ -40,6 +40,56 @@ def repo_name() -> str:
     return CONFIG.get("repo", "")
 
 
+NOTE_LINE = re.compile(r"^\(([٠-٩0-9]+)\) ?")
+
+
+def split_irab(body):
+    """نص الإعراب في القاعدة = المتن ثم «---» ثم الحواشي مرقمة (١) (٢)... فنفصلهما للتحرير."""
+    text, _, rest = body.partition("\n---\n")
+    notes = []
+    for line in rest.split("\n") if rest else []:
+        if NOTE_LINE.match(line) or not notes:
+            notes.append(NOTE_LINE.sub("", line, count=1))
+        else:
+            notes[-1] += "\n" + line
+    return text, notes
+
+
+def export_imported(con, out_dir):
+    """المواد المستوردة (المعنى الإجمالي والوقف والإعراب) ملفًّا لكل سورة في admin/imported/<sss>.json،
+    بنصها الخام كما يُحرَّر، ومفتاحها الذي يُحفظ به تعديلها في data/edits/<المفتاح>.json."""
+    edits_dir = ROOT / "data" / "edits"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    by_surah, n = {}, 0
+    rows = con.execute(
+        "SELECT e.edit_key, e.kind, e.title, e.body, e.status, e.source_ref, s.title, a1.surah_id, a1.number, a2.number,"
+        " ea.placement FROM entries e JOIN entry_ayat ea ON ea.entry_id = e.id AND ea.role = 'primary'"
+        " JOIN ayat a1 ON a1.id = ea.first_ayah_id JOIN ayat a2 ON a2.id = ea.last_ayah_id"
+        " LEFT JOIN sources s ON s.id = e.source_id WHERE e.edit_key IS NOT NULL ORDER BY e.id")
+    for key, kind, title, body, status, ref, src, sura, a, b, place in rows:
+        it = {"k": key, "kind": kind, "src": src, "a": a, "b": b}
+        if kind == "irab":
+            it["t"], it["n"] = split_irab(body)
+        else:
+            it["t"] = body
+        if title:
+            it["h"] = title
+        if ref:
+            it["ref"] = ref
+        if place:
+            it["p"] = place
+        if status not in CONFIG.get("public_statuses", []):
+            it["hid"] = 1
+        if (edits_dir / f"{key}.json").exists():
+            it["ed"] = 1
+        by_surah.setdefault(sura, []).append(it)
+        n += 1
+    for sura, items in by_surah.items():
+        (out_dir / f"{sura:03d}.json").write_text(
+            json.dumps(items, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "_site"))
@@ -60,6 +110,7 @@ def main():
     for eid, g1, g2, placement, role in con.execute(
             "SELECT entry_id, first_ayah_id, last_ayah_id, placement, role FROM entry_ayat"):
         links.setdefault(eid, []).append([g1, g2, role])
+    imported = export_imported(con, out / "imported")
     con.close()
 
     entries = []
@@ -88,7 +139,7 @@ def main():
     (out / "entries.json").write_text(
         json.dumps({"built_at": cfg["built_at"], "entries": entries}, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8")
-    print(f"اللوحة: {out}  ({len(entries)} مادة، المستودع {cfg['repo'] or '؟'})")
+    print(f"اللوحة: {out}  ({len(entries)} مادة، و{imported} مادة مستوردة قابلة للتعديل، المستودع {cfg['repo'] or '؟'})")
 
 
 if __name__ == "__main__":

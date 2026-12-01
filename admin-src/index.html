@@ -166,6 +166,40 @@
   </form>
 </dialog>
 
+<!-- محرر المواد المستوردة: المعنى الإجمالي والوقف والإعراب -->
+<dialog id="ieditor" aria-labelledby="ie-title">
+  <form method="dialog" class="ed" id="ie-form">
+    <header class="ed-head">
+      <h2 id="ie-title">تعديل</h2>
+      <button class="btn icon ghost" type="button" id="ie-close" aria-label="إغلاق">×</button>
+    </header>
+    <div class="ed-body">
+      <p class="ie-src" id="ie-src"></p>
+      <p class="ie-heading" id="ie-heading" hidden></p>
+      <div class="field">
+        <div class="label-row"><span>النص</span></div>
+        <textarea id="ie-text" rows="12"></textarea>
+        <p class="hint" id="ie-hint"></p>
+      </div>
+      <div class="field" id="ie-notes-f" hidden>
+        <div class="label-row"><span>الحواشي</span></div>
+        <textarea id="ie-notes" rows="6"></textarea>
+        <p class="hint">كل حاشية في سطر يبدأ برقمها بين قوسين، مثل: (١) نص الحاشية. ورقم الحاشية في النص يُكتب ^١ بعد الكلمة.</p>
+      </div>
+      <p class="hint ie-edited" id="ie-edited" hidden>هذه المادة عدّلتها من قبل. «استرجاع الأصل» يعيد نص المصدر كما استُورد.</p>
+      <p class="err" id="ie-err" role="alert"></p>
+    </div>
+    <footer class="ed-foot">
+      <div class="actions">
+        <button class="btn primary" type="button" id="ie-save">حفظ ونشر</button>
+        <button class="btn" type="button" id="ie-hide"></button>
+        <span class="status-now" id="ie-status"></span>
+        <button class="btn danger ghost" type="button" id="ie-restore" hidden>استرجاع الأصل</button>
+      </div>
+    </footer>
+  </form>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="admin.js"></script>
