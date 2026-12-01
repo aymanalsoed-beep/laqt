@@ -56,9 +56,10 @@ def esc(s) -> str:
 
 def audio_credit() -> str:
     """أسماء القراء ومصادر تلاواتهم للتذييل."""
-    return "، ".join(
-        f'{esc(r["name"])} (<a href="{esc(r["source"]["url"])}">{esc(r["source"]["name"])}</a>)'
-        for r in CONFIG["audio"]["reciters"])
+    by_src = {}
+    for r in CONFIG["audio"]["reciters"]:
+        by_src.setdefault((r["source"]["name"], r["source"]["url"]), []).append(esc(r["name"]))
+    return "؛ ".join(f'{"، ".join(names)} (<a href="{esc(u)}">{esc(n)}</a>)' for (n, u), names in by_src.items())
 
 
 def plain(s: str) -> str:

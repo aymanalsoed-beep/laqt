@@ -25,11 +25,44 @@
         }
       },
       {
+        "id": "minshawi",
+        "name": "محمد صديق المنشاوي (مرتّل)",
+        "mode": "surah",
+        "url_pattern": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/{sss}.mp3",
+        "timing_read": 112,
+        "source": {
+          "name": "mp3quran",
+          "url": "https://mp3quran.net/"
+        }
+      },
+      {
+        "id": "abdulbasit-mujawwad",
+        "name": "عبد الباسط عبد الصمد (مجوّد)",
+        "mode": "surah",
+        "url_pattern": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/{sss}.mp3",
+        "timing_read": 51,
+        "source": {
+          "name": "mp3quran",
+          "url": "https://mp3quran.net/"
+        }
+      },
+      {
         "id": "turki",
         "name": "عبد العزيز التركي (مرتّل)",
         "mode": "surah",
         "url_pattern": "https://cdn.mp3quran.net/audio/abdulaziz-turki/r1/{sss}.mp3",
         "timing_read": 282,
+        "source": {
+          "name": "mp3quran",
+          "url": "https://mp3quran.net/"
+        }
+      },
+      {
+        "id": "ibrahim-dosari",
+        "name": "إبراهيم الدوسري (مرتّل)",
+        "mode": "surah",
+        "url_pattern": "https://cdn.mp3quran.net/audio/ibrahim-dosari/r2/{sss}.mp3",
+        "timing_read": 232,
         "source": {
           "name": "mp3quran",
           "url": "https://mp3quran.net/"
