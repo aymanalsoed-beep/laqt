@@ -165,7 +165,7 @@ button { font: inherit; color: inherit; }
   backdrop-filter: blur(8px); border-block: 1px solid var(--line); }
 .toolbar-row { display: flex; align-items: center; gap: .5rem .9rem; flex-wrap: wrap; min-height: 52px; padding-block: .4rem; }
 .tb-item { display: inline-flex; align-items: center; gap: .4rem; font-size: .92rem; color: var(--ink-2); }
-.jump { font: inherit; font-size: .92rem; padding: .15rem .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+.jump, .reciter { font: inherit; font-size: .92rem; padding: .15rem .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
 .tb-btn { display: inline-flex; align-items: center; gap: .35rem; background: var(--card); border: 1px solid var(--line); border-radius: 999px;
   padding: .2rem .85rem; cursor: pointer; font-size: .92rem; color: var(--ink-2); }
 .tb-btn:hover { border-color: var(--gold); color: var(--ink); }
@@ -374,3 +374,4 @@ mark { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 .1e
 .irab-notes { margin-top: .8rem; border-top: 1px dashed var(--line); padding-top: .5rem; font-size: .88rem; }
 .irab-notes summary { cursor: pointer; color: var(--green); font-weight: 600; }
 .irab-notes p { margin: .35rem 0; }
+.reciter { max-width: 11rem; }

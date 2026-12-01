@@ -25,6 +25,8 @@ jobs:
           python-version: "3.12"
       - name: بناء الموقع
         run: python3 scripts/build_site.py --out _site
+      - name: توقيتات آيات التلاوات المسجلة سورةً كاملة
+        run: python3 scripts/fetch_timings.py --out _site || true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -192,29 +192,82 @@
       store("hideEmpty", he.checked ? "1" : "0");
     });
 
-    // الاستماع
-    var tplUrl = page.getAttribute("data-audio");
+    // الاستماع: تلاوة مقسّمة بالآيات (mode=ayah) أو ملف السورة كاملًا مع توقيتات الآيات (mode=surah)
+    var recSel = $(".reciter", page);
+    var saved = store("reciter");
+    if (saved && $('option[value="' + saved + '"]', recSel)) recSel.value = saved;
+    var sid = page.getAttribute("data-surah");
     var audio = new Audio();
     audio.preload = "none";
-    var current = null, continuous = false;
+    var current = null, continuous = false, timings = null, timingsFor = null, endAt = null;
     var playAll = $(".play-all");
 
-    function urlFor(n) { return tplUrl.replace("{aaa}", ("00" + n).slice(-3)); }
+    function rec() { var o = recSel.options[recSel.selectedIndex]; return { id: o.value, mode: o.getAttribute("data-mode"), url: o.getAttribute("data-url"), timing: o.getAttribute("data-timing") }; }
+    function urlFor(n) { return rec().url.replace("{aaa}", ("00" + n).slice(-3)); }
+    function nextAyah(a) {
+      var n = a && a.nextElementSibling;
+      while (n && !n.classList.contains("ayah")) n = n.nextElementSibling;
+      return n;
+    }
+    function loadTimings(r) {
+      if (timingsFor === r.id && timings) return Promise.resolve(timings);
+      var sss = ("00" + sid).slice(-3);
+      return fetch(prefix + "assets/timings/" + r.timing + "/" + sss + ".json").then(function (x) {
+        if (!x.ok) throw 0; return x.json();
+      }).catch(function () {
+        return fetch("https://www.mp3quran.net/api/v3/ayat_timing?surah=" + sid + "&read=" + r.timing)
+          .then(function (x) { return x.json(); })
+          .then(function (rows) { var t = []; rows.forEach(function (x) { t[x.ayah] = [x.start_time, x.end_time]; }); return t; });
+      }).then(function (t) { timings = t; timingsFor = r.id; return t; });
+    }
     function setState(ayah, on) {
       if (!ayah) return;
       ayah.classList.toggle("playing", on);
       $(".play", ayah).classList.toggle("is-playing", on);
     }
-    function play(ayah) {
+    function mark(ayah) {
       setState(current, false);
       current = ayah;
-      audio.src = urlFor(ayah.getAttribute("data-n"));
       setState(ayah, true);
-      audio.play().catch(function () { setState(ayah, false); toast("تعذّر تشغيل التلاوة"); stopAll(); });
       if (continuous) ayah.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    function fail() { setState(current, false); toast("تعذّر تشغيل التلاوة"); stopAll(); }
+    function play(ayah) {
+      var r = rec(), n = +ayah.getAttribute("data-n");
+      mark(ayah);
+      if (r.mode !== "surah") {
+        endAt = null;
+        audio.src = urlFor(n);
+        audio.play().catch(fail);
+        return;
+      }
+      loadTimings(r).then(function (t) {
+        if (current !== ayah || !t[n]) { if (!t[n]) fail(); return; }
+        if (audio.getAttribute("src") !== r.url) audio.src = r.url;
+        endAt = t[n][1] / 1000;
+        var go = function () { audio.currentTime = t[n][0] / 1000; audio.play().catch(fail); };
+        if (audio.readyState >= 1) go(); else { audio.addEventListener("loadedmetadata", go, { once: true }); audio.load(); }
+      }, fail);
     }
     function stop() { audio.pause(); setState(current, false); }
     function stopAll() { continuous = false; playAll.setAttribute("aria-pressed", "false"); playAll.classList.remove("is-playing"); }
+
+    // ملف السورة: عند نهاية الآية ننتقل إلى التالية في الاستماع المتصل، أو نتوقف
+    audio.addEventListener("timeupdate", function () {
+      if (endAt === null || rec().mode !== "surah" || audio.currentTime < endAt) return;
+      var nx = continuous && nextAyah(current);
+      if (nx && timings && timings[+nx.getAttribute("data-n")]) {
+        mark(nx);
+        endAt = timings[+nx.getAttribute("data-n")][1] / 1000;
+      } else { endAt = null; stop(); stopAll(); }
+    });
+    recSel.addEventListener("change", function () {
+      store("reciter", recSel.value);
+      timings = null; timingsFor = null;
+      var wasPlaying = current && !audio.paused;
+      audio.pause(); audio.removeAttribute("src");
+      if (wasPlaying) play(current); else setState(current, false);
+    });
 
     page.addEventListener("click", function (ev) {
       var b = ev.target.closest(".play");
@@ -225,9 +278,8 @@
     });
     audio.addEventListener("ended", function () {
       setState(current, false);
-      if (continuous && current) {
-        var next = current.nextElementSibling;
-        while (next && !next.classList.contains("ayah")) next = next.nextElementSibling;
+      if (continuous && current && rec().mode !== "surah") {
+        var next = nextAyah(current);
         if (next) { play(next); return; }
       }
       stopAll();
@@ -237,7 +289,6 @@
       continuous = true;
       playAll.setAttribute("aria-pressed", "true");
       playAll.classList.add("is-playing");
-      var m = /^#a(\d+)$/.exec(location.hash);
       var start = (current && !audio.paused) ? current : (document.getElementById("a" + jump.value) || $(".ayah", page));
       play(start);
     });

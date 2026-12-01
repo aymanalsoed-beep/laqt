@@ -54,6 +54,14 @@ def esc(s) -> str:
     return html.escape(str(s), quote=True)
 
 
+def audio_credit() -> str:
+    """أسماء القراء ومصادر تلاواتهم للتذييل."""
+    by_src = {}
+    for r in CONFIG["audio"]["reciters"]:
+        by_src.setdefault((r["source"]["name"], r["source"]["url"]), []).append(esc(r["name"]))
+    return "؛ ".join(f'{"، ".join(names)} (<a href="{esc(u)}">{esc(n)}</a>)' for (n, u), names in by_src.items())
+
+
 def plain(s: str) -> str:
     """تجريد للبحث: نفس قواعد build_db.py (حذف التشكيل وتوحيد الهمزات)."""
     s = unicodedata.normalize("NFC", s)
@@ -219,7 +227,7 @@ class Site:
   <div class="wrap">
     {verse_html("footer-tag")}
     <p>نص المصحف برواية حفص عن عاصم من <a href="https://qurancomplex.gov.sa/techquran/dev/">مجمع الملك فهد لطباعة المصحف الشريف</a> (الإصدار ١٨)، ويُعرض بخطه.
-    التلاوة: {esc(CONFIG['audio']['name'])}.</p>
+    التلاوات: {audio_credit()}.</p>
   </div>
 </footer>
 <div class="toast" role="status" aria-live="polite"></div>
@@ -418,10 +426,16 @@ class Site:
                   if next_s else "<span></span>")
         pager += "</nav>"
         options = "".join(f'<option value="{a["number"]}">{ar(a["number"])}</option>' for a in ayat)
-        audio_tpl = CONFIG["audio"]["url_pattern"].replace("{sss}", f"{sid:03d}")
+        reciter_opts = "".join(
+            f'<option value="{esc(r["id"])}" data-mode="{esc(r.get("mode", "ayah"))}" '
+            f'data-url="{esc(r["url_pattern"].replace("{sss}", f"{sid:03d}"))}"'
+            + (f' data-timing="{r["timing_read"]}"' if r.get("timing_read") else "")
+            + (" selected" if r["id"] == CONFIG["audio"]["default"] else "")
+            + f'>{esc(r["name"])}</option>'
+            for r in CONFIG["audio"]["reciters"])
         fawaid_txt = f" · فيها {count_word(fc)}" if fc else ""
         body = f"""
-<div class="surah-page" data-surah="{sid}" data-audio="{esc(audio_tpl)}">
+<div class="surah-page" data-surah="{sid}">
 <header class="surah-head">
   <div class="wrap">
     <p class="crumbs"><a href="../index.html#surahs">السور</a> <span aria-hidden="true">/</span> {ar(sid)}</p>
@@ -433,6 +447,9 @@ class Site:
   <div class="wrap toolbar-row">
     <label class="tb-item">الآية
       <select class="jump" aria-label="الانتقال إلى آية">{options}</select>
+    </label>
+    <label class="tb-item">القارئ
+      <select class="reciter" aria-label="اختيار القارئ">{reciter_opts}</select>
     </label>
     <button type="button" class="tb-btn play-all" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
