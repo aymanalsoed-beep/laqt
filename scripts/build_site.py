@@ -196,9 +196,7 @@ class Site:
 <meta property="og:description" content="{esc(desc)}">
 <meta name="theme-color" content="#1F5C4A">
 <link rel="icon" href="{prefix}assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Markazi+Text:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="{prefix}assets/fonts.css">
 <link rel="preload" href="{prefix}assets/fonts/hafs.18.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{prefix}assets/style.css">
 </head>
